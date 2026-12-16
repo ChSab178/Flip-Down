@@ -14,7 +14,7 @@ class FlipDetector(context: Context, level: Int) {
             ?: manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER, true)
             ?: manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     val samples = callbackFlow {
-        val gate = Gate(level)
+        val gate = OrientationGate(level)
         var z: Float? = null
         val listener =
             object : SensorEventListener {

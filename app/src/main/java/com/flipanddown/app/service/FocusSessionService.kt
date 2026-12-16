@@ -86,11 +86,11 @@ class FocusSessionService : Service() {
                 prefs.getInt("flips", 0),
                 prefs.getBoolean("call", false),
             )
-        val machine =
-            Machine(SystemClock::elapsedRealtime, initial, o.int("warn", 10) * 1000L, stamp)
+        val sessionTimer =
+            SessionTimer(SystemClock::elapsedRealtime, initial, o.int("warn", 10) * 1000L, stamp)
         val audio = getSystemService(AudioManager::class.java)
         var down = initial.phase == Phase.Running
-        // Bound a stalled service's CPU hold. Renew only from the active session loop.
+        // Renew the wake lock here so it expires if the session loop stalls.
         var renewAt = now
         val sensor = launch {
             FlipDetector(this@FocusSessionService, o.int("sensitivity", 1)).orientation.collect {
@@ -109,23 +109,23 @@ class FocusSessionService : Service() {
                 mode == AudioManager.MODE_RINGTONE ||
                     mode == AudioManager.MODE_IN_CALL ||
                     mode == AudioManager.MODE_IN_COMMUNICATION
-            val s = machine.step(simulated ?: down, call, quit)
+            val timer = sessionTimer.step(simulated ?: down, call, quit)
             quit = false
-            val changed = s.phase != previous.phase || s.call != previous.call
+            val changed = timer.phase != previous.phase || timer.call != previous.call
             val moment = SystemClock.elapsedRealtime()
-            if (s.active && moment >= renewAt) {
+            if (timer.active && moment >= renewAt) {
                 wake.acquire(120_000L)
                 renewAt = moment + 60_000L
             }
-            if (!s.active) {
+            if (!timer.active) {
                 sensor.cancelAndJoin()
                 // Keep CPU access through the history write and completion notification.
                 // The enclosing finally releases the wake lock even if persistence fails.
                 Deadline.update(this@FocusSessionService)
                 alerts.manager.cancel(2)
-                if (s.phase != Phase.NotStarted && s.phase != Phase.Idle) {
+                if (timer.phase != Phase.NotStarted && timer.phase != Phase.Idle) {
                     val status =
-                        when (s.phase) {
+                        when (timer.phase) {
                             Phase.Completed -> Status.COMPLETED
                             Phase.Failed -> Status.FAILED
                             else -> Status.INTERRUPTED
@@ -135,16 +135,16 @@ class FocusSessionService : Service() {
                             id,
                             start,
                             if (stale) prefs.getLong("wall", start) else System.currentTimeMillis(),
-                            s.plan,
-                            s.focus,
+                            timer.plan,
+                            timer.focus,
                             status,
-                            s.flips,
+                            timer.flips,
                             label,
                         )
                     )
-                    if (s.phase == Phase.Completed) alerts.feedback(o, success = true)
+                    if (timer.phase == Phase.Completed) alerts.feedback(o, success = true)
                     val title =
-                        when (s.phase) {
+                        when (timer.phase) {
                             Phase.Completed -> R.string.finished
                             Phase.Failed -> R.string.failed
                             else -> R.string.interrupted
@@ -160,35 +160,32 @@ class FocusSessionService : Service() {
                         )
                 }
                 withContext(Dispatchers.IO) { prefs.edit(commit = true) { clear() } }
-                repo.publish(s)
+                repo.publish(timer)
                 break
             }
-            repo.publish(s)
+            repo.publish(timer)
             if (changed) {
-                Deadline.update(this@FocusSessionService, s)
-                alerts.manager.notify(1, alerts.ongoing(s))
-                if (s.phase == Phase.Warning && !s.call) {
-
-                    alerts.feedback(o)
-                }
+                Deadline.update(this@FocusSessionService, timer)
+                alerts.manager.notify(1, alerts.ongoing(timer))
+                if (timer.phase == Phase.Warning && !timer.call) alerts.feedback(o)
             }
             val urgent =
                 needsAlert(
-                    s.phase == Phase.Warning,
-                    s.call,
+                    timer.phase == Phase.Warning,
+                    timer.call,
                     Visibility.resumed,
                     power.isInteractive,
                 )
             if (urgent != alerted) {
-                if (urgent) alerts.manager.notify(2, alerts.ongoing(s, true))
+                if (urgent) alerts.manager.notify(2, alerts.ongoing(timer, true))
                 else alerts.manager.cancel(2)
                 alerted = urgent
             }
             if (
-                s.phase == Phase.Warning &&
-                    !s.call &&
-                    s.seconds in 1..3 &&
-                    s.seconds != previous.seconds
+                timer.phase == Phase.Warning &&
+                    !timer.call &&
+                    timer.seconds in 1..3 &&
+                    timer.seconds != previous.seconds
             )
                 alerts.feedback(o, tick = true)
             if (changed || moment - saved >= 1000) {
@@ -201,16 +198,16 @@ class FocusSessionService : Service() {
                         putInt("boot", boot)
                         putLong("stamp", moment)
                         putLong("wall", System.currentTimeMillis())
-                        putString("state", s.phase.name)
-                        putLong("plan", s.plan)
-                        putLong("focus", s.focus)
-                        putLong("window", s.window)
-                        putInt("flips", s.flips)
-                        putBoolean("call", s.call)
+                        putString("state", timer.phase.name)
+                        putLong("plan", timer.plan)
+                        putLong("focus", timer.focus)
+                        putLong("window", timer.window)
+                        putInt("flips", timer.flips)
+                        putBoolean("call", timer.call)
                     }
                 }
             }
-            previous = s
+            previous = timer
             withTimeoutOrNull(100) { Deadline.ticks.receive() }
         }
     }

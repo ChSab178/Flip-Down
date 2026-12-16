@@ -4,7 +4,6 @@ import android.app.TimePickerDialog
 import android.content.Intent
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -240,22 +239,8 @@ fun SettingsScreen(
         }
         item {
             Section(str(R.string.about), str(R.string.version, BuildConfig.VERSION_NAME))
-            Link(str(R.string.privacy_policy)) {
-                c.open(
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        "https://github.com/ChSab178/Flip-Down/blob/main/PRIVACY.md".toUri(),
-                    )
-                )
-            }
-            Link(str(R.string.feedback)) {
-                c.open(
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        "https://github.com/ChSab178/Flip-Down/issues/new/choose".toUri(),
-                    )
-                )
-            }
+            ProjectLink(str(R.string.privacy_policy), "blob/main/PRIVACY.md")
+            ProjectLink(str(R.string.feedback), "issues/new/choose")
             Link(str(R.string.licenses)) { dialog = "licenses" }
         }
     }
@@ -290,5 +275,14 @@ fun SettingsScreen(
                 },
                 confirmButton = { Link(str(R.string.done)) { dialog = "" } },
             )
+    }
+}
+
+@Composable
+private fun ProjectLink(title: String, path: String) {
+    val context = LocalContext.current
+    Link(title) {
+        val uri = "https://github.com/ChSab178/Flip-Down/$path".toUri()
+        context.open(Intent(Intent.ACTION_VIEW, uri))
     }
 }

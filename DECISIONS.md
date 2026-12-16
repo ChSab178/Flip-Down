@@ -1,7 +1,7 @@
 # How Flip & Down works
 
 - The single app module uses Hilt, Navigation Compose, Material 3, coroutines and lifecycle-aware flows. AppModel combines repository data. The active service publishes immutable Timer values to SessionRepository.
-- Machine consumes an injectable monotonic clock. FocusSessionService owns the sensor subscription, CPU lock, foreground notification, warning feedback and persistence. The UI does not count ticks. Deadlines are recomputed from elapsed time. Incoming communication modes suppress warning entry and countdown progression.
+- SessionTimer measures elapsed time with an injectable monotonic clock. FocusSessionService owns the sensor subscription, CPU lock, foreground notification, warning feedback and persistence. The UI does not count ticks. Deadlines are recomputed from elapsed time. Incoming communication modes suppress warning entry and countdown progression.
 - FlipDetector prefers gravity. The accelerometer fallback uses a low-pass filter with alpha 0.8. At medium sensitivity the gate enters at or below −8.0 m/s² for 700 ms and leaves above −5.5 m/s² for 300 ms. Settings includes a live Z diagnostic.
 - Room stores session history. DataStore stores settings. An independent checkpoint saves active transitions and progress every second.
 - WorkManager queues the next daily reminder in local time. Delivery can be delayed by Android power management. CSV sharing grants temporary read access to a cache file. There is no INTERNET permission, sign-in, advertising or analytics. Android backup is disabled.

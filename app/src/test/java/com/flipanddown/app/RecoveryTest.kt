@@ -10,7 +10,7 @@ class RecoveryTest {
     @Test
     fun delayedWake() {
         var elapsed = 1234L
-        val m = Machine({ elapsed }, Timer(Phase.Running, 60000, 7000), last = 234)
+        val m = SessionTimer({ elapsed }, Timer(Phase.Running, 60000, 7000), last = 234)
         assertEquals(8000L, m.step(true).focus)
         elapsed += 90000
         assertEquals(Phase.Completed, m.step(false).phase)
@@ -19,7 +19,7 @@ class RecoveryTest {
 
     @Test
     fun restoreFrozenWarning() {
-        val m = Machine({ 4800L }, Timer(Phase.Warning, 60000, 5000, 6000, 2), last = 1000)
+        val m = SessionTimer({ 4800L }, Timer(Phase.Warning, 60000, 5000, 6000, 2), last = 1000)
         assertEquals(2200L, m.step(false).window)
         assertEquals(3, m.step(true).flips)
         assertEquals(5000L, m.state.focus)
@@ -28,7 +28,7 @@ class RecoveryTest {
     @Test
     fun callProtection() {
         var now = 0L
-        val m = Machine({ now }, Timer(Phase.Running, 120000))
+        val m = SessionTimer({ now }, Timer(Phase.Running, 120000))
         now += 10000
         assertEquals(Phase.Running, m.step(false, true).phase)
         now += 20000
@@ -42,8 +42,8 @@ class RecoveryTest {
 
     @Test
     fun sensitivity() {
-        val low = Gate(0)
-        val high = Gate(2)
+        val low = OrientationGate(0)
+        val high = OrientationGate(2)
         low.sample(-7.9f, 0)
         high.sample(-7.9f, 0)
         assertEquals(Orientation.FACE_UP_OR_LIFTED, low.sample(-7.9f, 700))

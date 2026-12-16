@@ -7,10 +7,16 @@ import org.junit.Test
 
 class TimerTest {
     private var time = 0L
-    private val machine = Machine({ time }, Timer(Arming, 60000, window = 10000))
+    private val machine = SessionTimer({ time }, Timer(Arming, 60000, window = 10000))
 
     @Test
-    fun recover() {
+    fun activePhasesAreLimitedToArmingRunningAndWarning() {
+        val active = Phase.entries.filter { Timer(it).active }
+        assertEquals(setOf(Arming, Running, Warning), active.toSet())
+    }
+
+    @Test
+    fun recoveringJustBeforeTimeoutPreservesFocusTime() {
         machine.step(true)
         time = 4000
         assertEquals(Warning, machine.step(false).phase)
@@ -21,7 +27,7 @@ class TimerTest {
     }
 
     @Test
-    fun callFreeze() {
+    fun callPausesTheWarningCountdown() {
         machine.step(true)
         time = 100
         assertEquals(Running, machine.step(false, true).phase)
@@ -48,7 +54,7 @@ class TimerTest {
 
     @Test
     fun debounce() {
-        val g = Gate()
+        val g = OrientationGate()
         val stream = listOf(-9f, -7f, -8f, -8f, -8f, -6f, 0f, 0f)
         val times = listOf(0L, 600, 700, 1399, 1400, 1700, 2000, 2300)
         assertEquals(

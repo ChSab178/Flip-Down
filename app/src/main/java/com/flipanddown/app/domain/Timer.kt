@@ -20,13 +20,13 @@ data class Timer(
     val call: Boolean = false,
 ) {
     val active
-        get() = phase in Phase.Arming..Phase.Warning
+        get() = phase == Phase.Arming || phase == Phase.Running || phase == Phase.Warning
 
     val seconds
         get() = ((window + 999) / 1000).toInt()
 }
 
-class Machine(
+class SessionTimer(
     private val now: () -> Long,
     initial: Timer,
     private val warningMs: Long = 10000,
@@ -37,43 +37,43 @@ class Machine(
 
     fun step(down: Boolean, call: Boolean = false, giveUp: Boolean = false): Timer {
         val time = now()
-        val dt = (time - last).coerceAtLeast(0)
+        val elapsedMs = (time - last).coerceAtLeast(0)
         last = time
-        val s = state
-        val left = (s.window - dt).coerceAtLeast(0)
+        val current = state
+        val windowLeftMs = (current.window - elapsedMs).coerceAtLeast(0)
         state =
-            when (s.phase) {
+            when (current.phase) {
                 Phase.Arming ->
                     when {
-                        left == 0L -> s.copy(phase = Phase.NotStarted, window = 0)
-                        giveUp -> s.copy(phase = Phase.Failed)
-                        down -> s.copy(phase = Phase.Running, window = 0)
-                        else -> s.copy(window = left)
+                        windowLeftMs == 0L -> current.copy(phase = Phase.NotStarted, window = 0)
+                        giveUp -> current.copy(phase = Phase.Failed)
+                        down -> current.copy(phase = Phase.Running, window = 0)
+                        else -> current.copy(window = windowLeftMs)
                     }
                 Phase.Running -> {
-                    val next = s.copy(focus = minOf(s.plan, s.focus + dt))
+                    val next = current.copy(focus = minOf(current.plan, current.focus + elapsedMs))
                     when {
-                        next.focus == s.plan -> next.copy(phase = Phase.Completed)
+                        next.focus == current.plan -> next.copy(phase = Phase.Completed)
                         giveUp -> next.copy(phase = Phase.Failed)
                         !down && !call -> next.copy(phase = Phase.Warning, window = warningMs)
                         else -> next
                     }
                 }
                 Phase.Warning -> {
-                    val remaining = if (call || s.call) s.window else left
+                    val remaining = if (call || current.call) current.window else windowLeftMs
                     when {
-                        giveUp || remaining == 0L -> s.copy(phase = Phase.Failed, window = 0)
+                        giveUp || remaining == 0L -> current.copy(phase = Phase.Failed, window = 0)
                         down ->
-                            s.copy(
+                            current.copy(
                                 phase = Phase.Running,
                                 window = 0,
-                                flips = s.flips + 1,
+                                flips = current.flips + 1,
                                 call = false,
                             )
-                        else -> s.copy(window = remaining, call = call)
+                        else -> current.copy(window = remaining, call = call)
                     }
                 }
-                else -> s
+                else -> current
             }
         return state
     }
@@ -92,20 +92,21 @@ enum class Orientation {
     FACE_UP_OR_LIFTED,
 }
 
-class Gate(private val level: Int = 1) {
-    private var since: Long? = null
+class OrientationGate(private val level: Int = 1) {
+    private var candidateSince: Long? = null
     private var down = false
 
     fun sample(z: Float, time: Long): Orientation {
         with(DetectionConfig) {
-            val change = if (down) z > leave[level] else z <= enter[level]
-            if (!change) since = null
-            else {
-                val start = since ?: time
-                since = start
+            val crossedThreshold = if (down) z > leave[level] else z <= enter[level]
+            if (!crossedThreshold) {
+                candidateSince = null
+            } else {
+                val start = candidateSince ?: time
+                candidateSince = start
                 if (time - start >= (if (down) leaveMs else enterMs)) {
                     down = !down
-                    since = null
+                    candidateSince = null
                 }
             }
         }

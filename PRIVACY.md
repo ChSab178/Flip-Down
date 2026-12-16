@@ -1,6 +1,6 @@
 # Flip & Down privacy policy
 
-Effective December 16, 2026 · Android app version 1.4
+Effective December 16, 2026 · Android app version 1.4.1
 
 Flip & Down works offline. The app has no internet permission, account system, advertising, analytics or remote crash reporting. The developer receives no sensor readings, session history or usage reports from the app.
 

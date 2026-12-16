@@ -14,6 +14,14 @@
 
 <p align="center"><em>Android screenshots with sample sessions.</em></p>
 
+## Install on Android
+
+**[Download the signed APK](https://github.com/ChSab178/Flip-Down/releases/latest/download/Flip-and-Down.apk)** · [Release notes and SHA-256 checksum](https://github.com/ChSab178/Flip-Down/releases/latest)
+
+Requires Android 8.0 or later and a gravity sensor or accelerometer. Open the downloaded APK and tap **Install**. If Android asks, allow the browser or file manager to install apps from this source. You can turn that permission off afterward.
+
+For updates, install the new APK over the previous release to keep your history. If you installed a debug build, export your history before uninstalling it. CSV exports are for your records and cannot be imported back into the app.
+
 ## Start a session
 
 1. Choose a preset or enter **1–240 minutes**. Add a label such as Reading, create your own or leave it blank.
